@@ -1,0 +1,1243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Bot Flow Builder – Column View + Live Flow</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      display: flex;
+      height: 100vh;
+      background: #f3f4f6;
+    }
+
+    .sidebar {
+      width: 320px;
+      padding: 16px;
+      background: #111827;
+      color: #f9fafb;
+      overflow-y: auto;
+    }
+
+    .sidebar h2 {
+      margin-top: 0;
+      font-size: 18px;
+    }
+
+    .field {
+      margin-bottom: 10px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 12px;
+      margin-bottom: 4px;
+      opacity: 0.9;
+    }
+
+    .field input, .field select, .field textarea {
+      width: 100%;
+      font-size: 13px;
+      padding: 6px 8px;
+      border-radius: 6px;
+      border: 1px solid #4b5563;
+      background: #111827;
+      color: #e5e7eb;
+      box-sizing: border-box;
+    }
+
+    .field textarea {
+      min-height: 60px;
+    }
+
+    button {
+      font-size: 13px;
+      border-radius: 6px;
+      border: none;
+      padding: 6px 10px;
+      cursor: pointer;
+    }
+
+    .btn-primary {
+      background: #4f46e5;
+      color: white;
+    }
+
+    .btn-secondary {
+      background: #374151;
+      color: white;
+    }
+
+    .btn-small {
+      font-size: 11px;
+      padding: 4px 8px;
+    }
+
+    .main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      padding: 16px;
+      gap: 12px;
+      overflow: hidden;
+    }
+
+    .top-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    #export-area {
+      width: 100%;
+      min-height: 120px;
+      max-height: 160px;
+      font-size: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      padding: 8px;
+      box-sizing: border-box;
+      border-radius: 8px;
+      border: 1px solid #d1d5db;
+      background: #f9fafb;
+      resize: vertical;
+    }
+
+    /* --- Column flow layout --- */
+    .flow-container {
+      flex: 1;
+      display: flex;
+      overflow-x: auto;
+      overflow-y: hidden;
+      padding-bottom: 8px;
+    }
+
+    .flow-column {
+      min-width: 220px;
+      max-width: 260px;
+      margin-right: 12px;
+      background: #e5e7eb;
+      border-radius: 10px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      max-height: 100%;
+    }
+
+    .flow-column-header {
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: #111827;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .flow-column-header span {
+      font-size: 11px;
+      color: #6b7280;
+    }
+
+    .column-nodes {
+      overflow-y: auto;
+      padding-right: 4px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .node-card {
+      background: #ffffff;
+      border-radius: 8px;
+      padding: 8px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.16);
+      font-size: 12px;
+      cursor: pointer;
+      border: 1px solid transparent;
+      position: relative;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.1s ease;
+    }
+
+    .node-card:hover {
+      border-color: #4f46e5;
+    }
+
+    .node-card.node-active {
+      border-color: #22c55e;
+      box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.35);
+      transform: translateY(-1px);
+    }
+
+    .node-card.node-visited:not(.node-active) {
+      border-color: #60a5fa;
+    }
+
+    .node-id {
+      font-weight: 600;
+      font-size: 13px;
+      margin-bottom: 2px;
+    }
+
+    .node-type {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #6b7280;
+      margin-bottom: 4px;
+    }
+
+    .node-text {
+      font-size: 11px;
+      color: #111827;
+      margin-bottom: 4px;
+      max-height: 48px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .node-meta {
+      font-size: 10px;
+      color: #6b7280;
+    }
+
+    .node-next-pill {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      background: #eef2ff;
+      color: #4f46e5;
+      border-radius: 999px;
+      font-size: 9px;
+      padding: 2px 6px;
+    }
+
+    .pill-orphan {
+      background: #fee2e2;
+      color: #b91c1c;
+    }
+
+    .options-table, .conditions-table {
+      border-collapse: collapse;
+      width: 100%;
+      font-size: 11px;
+      margin-bottom: 6px;
+    }
+
+    .options-table th, .options-table td,
+    .conditions-table th, .conditions-table td {
+      border: 1px solid #374151;
+      padding: 4px;
+      text-align: left;
+    }
+
+    /* --- Flow Tester / Preview --- */
+    .tester-container {
+      display: flex;
+      flex-direction: column;
+      background: #ffffff;
+      border-radius: 12px;
+      padding: 10px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+      max-height: 320px;
+    }
+
+    .tester-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      font-size: 12px;
+    }
+
+    .tester-messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px;
+      border-radius: 8px;
+      background: #f3f4f6;
+      margin-bottom: 8px;
+      font-size: 12px;
+    }
+
+    .tester-msg-row {
+      display: flex;
+      margin-bottom: 6px;
+    }
+
+    .tester-msg-row.user {
+      justify-content: flex-end;
+    }
+
+    .tester-msg-bubble {
+      max-width: 80%;
+      padding: 6px 10px;
+      border-radius: 14px;
+      font-size: 12px;
+      line-height: 1.4;
+    }
+
+    .tester-msg-row.bot .tester-msg-bubble {
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-top-left-radius: 2px;
+    }
+
+    .tester-msg-row.user .tester-msg-bubble {
+      background: #4f46e5;
+      color: #ffffff;
+      border-top-right-radius: 2px;
+    }
+
+    .tester-options {
+      margin-top: 4px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .tester-option-btn {
+      font-size: 11px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      border: 1px solid #4f46e5;
+      background: #eef2ff;
+      color: #4f46e5;
+      cursor: pointer;
+    }
+
+    .tester-input-row {
+      display: flex;
+      gap: 6px;
+      margin-top: 4px;
+    }
+
+    .tester-input-row input {
+      flex: 1;
+      padding: 6px 8px;
+      font-size: 13px;
+      border-radius: 999px;
+      border: 1px solid #d1d5db;
+      box-sizing: border-box;
+    }
+
+    .tester-input-row button {
+      border-radius: 999px;
+    }
+
+    .badge {
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: #e5e7eb;
+      color: #374151;
+    }
+
+    .badge-live {
+      background: #22c55e;
+      color: #052e16;
+    }
+
+    .badge-error {
+      background: #fee2e2;
+      color: #991b1b;
+    }
+
+    @media (max-width: 900px) {
+      body {
+        flex-direction: column;
+      }
+      .sidebar {
+        width: 100%;
+        height: 50vh;
+      }
+      .main {
+        height: 50vh;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="sidebar">
+    <h2>Bot Flow Builder</h2>
+
+    <div class="field">
+      <label for="start-node">Start Node ID</label>
+      <input id="start-node" type="text" value="welcome">
+    </div>
+
+    <hr style="border-color:#374151; opacity:0.5; margin:10px 0;">
+
+    <h3 style="font-size:14px; margin:6px 0;">Node Editor</h3>
+
+    <div class="field">
+      <label for="node-id">Node ID</label>
+      <input id="node-id" placeholder="e.g. welcome">
+    </div>
+
+    <div class="field">
+      <label for="node-type">Type</label>
+      <select id="node-type">
+        <option value="message">message</option>
+        <option value="input">input</option>
+        <option value="set">set</option>
+        <option value="condition">condition</option>
+        <option value="end">end</option>
+        <option value="create_ticket">create_ticket</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="node-text">Text (for message/input/end/create_ticket)</label>
+      <textarea id="node-text" placeholder="Hi {{name}}, how can I help?"></textarea>
+    </div>
+
+    <div class="field">
+      <label for="node-var">Var (for input/set/condition)</label>
+      <input id="node-var" placeholder="e.g. name, plan, issue">
+    </div>
+
+    <div class="field">
+      <label for="node-value">Value (for set node)</label>
+      <input id="node-value" placeholder="e.g. pro">
+    </div>
+
+    <div class="field">
+      <label for="node-next">Next (for simple next flow)</label>
+      <input id="node-next" placeholder="e.g. next_node_id">
+    </div>
+
+    <div class="field">
+      <label>Options (for message nodes)</label>
+      <table class="options-table" id="options-table">
+        <thead>
+        <tr>
+          <th>Label</th>
+          <th>Next</th>
+          <th></th>
+        </tr>
+        </thead>
+        <tbody id="options-body"></tbody>
+      </table>
+      <button class="btn-small btn-secondary" id="add-option-btn" type="button">+ Add option</button>
+    </div>
+
+    <div class="field">
+      <label>Conditions (for condition nodes)</label>
+      <small>var / op / value / next</small>
+      <table class="conditions-table" id="conditions-table">
+        <thead>
+        <tr>
+          <th>Var</th>
+          <th>Op</th>
+          <th>Value</th>
+          <th>Next</th>
+          <th></th>
+        </tr>
+        </thead>
+        <tbody id="conditions-body"></tbody>
+      </table>
+      <button class="btn-small btn-secondary" id="add-condition-btn" type="button">+ Add condition</button>
+    </div>
+
+    <div class="field">
+      <label for="default-next">Default next (for condition nodes)</label>
+      <input id="default-next" placeholder="e.g. fallback_node">
+    </div>
+
+    <div style="display:flex; gap:6px; margin-top:8px; flex-wrap: wrap;">
+      <button class="btn-primary" id="save-node-btn" type="button">Save / Update Node</button>
+      <button class="btn-secondary" id="clear-node-btn" type="button">Clear Form</button>
+    </div>
+  </div>
+
+  <div class="main">
+    <div class="top-bar">
+      <button class="btn-primary" id="export-btn" type="button">Export JSON</button>
+      <button class="btn-secondary" id="load-example-btn" type="button">Load Example Flow</button>
+      <button class="btn-secondary" id="start-test-btn" type="button">Start Test</button>
+      <span style="font-size:12px; color:#4b5563;">
+        Export → paste into <code>bot_flow.json</code> (Python engine), or test live below.
+      </span>
+    </div>
+
+    <textarea id="export-area" readonly></textarea>
+
+    <h3 style="font-size:14px; margin:4px 0;">Flow view (by levels from start node)</h3>
+    <div class="flow-container" id="flow-container">
+      <!-- Dynamic columns -->
+    </div>
+
+    <h3 style="font-size:14px; margin:4px 0;">Flow Tester (live preview)</h3>
+    <div class="tester-container">
+      <div class="tester-header">
+        <div>
+          <strong style="font-size:13px;">Test your bot</strong><br>
+          <span style="font-size:11px; color:#6b7280;">
+            Watch nodes light up as the flow executes.
+          </span>
+        </div>
+        <span id="tester-status" class="badge">Idle</span>
+      </div>
+      <div id="tester-messages" class="tester-messages"></div>
+      <div class="tester-input-row">
+        <input id="tester-input" placeholder="Type like a user (e.g. Support, Pricing, billing issues…)">
+        <button class="btn-primary" id="tester-send-btn" type="button">Send</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const nodes = {};
+
+    const startNodeInput = document.getElementById("start-node");
+    const nodeIdInput = document.getElementById("node-id");
+    const nodeTypeSelect = document.getElementById("node-type");
+    const nodeTextInput = document.getElementById("node-text");
+    const nodeVarInput = document.getElementById("node-var");
+    const nodeValueInput = document.getElementById("node-value");
+    const nodeNextInput = document.getElementById("node-next");
+    const defaultNextInput = document.getElementById("default-next");
+
+    const optionsBody = document.getElementById("options-body");
+    const conditionsBody = document.getElementById("conditions-body");
+    const flowContainer = document.getElementById("flow-container");
+    const exportArea = document.getElementById("export-area");
+
+    const testerMessages = document.getElementById("tester-messages");
+    const testerInput = document.getElementById("tester-input");
+    const testerSendBtn = document.getElementById("tester-send-btn");
+    const testerStatus = document.getElementById("tester-status");
+    const startTestBtn = document.getElementById("start-test-btn");
+    const loadExampleBtn = document.getElementById("load-example-btn");
+
+    // Tester state
+    let testerState = null;
+    let testerTicketCounter = 1;
+    let visitedCounts = {};
+
+    // ---------- UI: Add option / condition rows ----------
+    document.getElementById("add-option-btn").addEventListener("click", () => {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td><input data-field="label" style="width:100%;"></td>
+        <td><input data-field="next" style="width:100%;"></td>
+        <td><button class="btn-small btn-secondary" type="button">x</button></td>
+      `;
+      tr.querySelector("button").addEventListener("click", () => tr.remove());
+      optionsBody.appendChild(tr);
+    });
+
+    document.getElementById("add-condition-btn").addEventListener("click", () => {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td><input data-field="var" style="width:100%;"></td>
+        <td>
+          <select data-field="op" style="width:100%;">
+            <option value="contains">contains</option>
+            <option value="equals">equals</option>
+          </select>
+        </td>
+        <td><input data-field="value" style="width:100%;"></td>
+        <td><input data-field="next" style="width:100%;"></td>
+        <td><button class="btn-small btn-secondary" type="button">x</button></td>
+      `;
+      tr.querySelector("button").addEventListener("click", () => tr.remove());
+      conditionsBody.appendChild(tr);
+    });
+
+    // ---------- Node editor helpers ----------
+    function clearNodeForm() {
+      nodeIdInput.value = "";
+      nodeTypeSelect.value = "message";
+      nodeTextInput.value = "";
+      nodeVarInput.value = "";
+      nodeValueInput.value = "";
+      nodeNextInput.value = "";
+      defaultNextInput.value = "";
+      optionsBody.innerHTML = "";
+      conditionsBody.innerHTML = "";
+    }
+
+    function loadNodeIntoForm(id) {
+      const node = nodes[id];
+      if (!node) return;
+      clearNodeForm();
+      nodeIdInput.value = id;
+      nodeTypeSelect.value = node.type || "message";
+      nodeTextInput.value = node.text || "";
+      nodeVarInput.value = node.var || "";
+      nodeValueInput.value = node.value || "";
+      nodeNextInput.value = node.next || "";
+      defaultNextInput.value = node.default_next || "";
+
+      // load options
+      if (Array.isArray(node.options)) {
+        node.options.forEach(opt => {
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td><input data-field="label" style="width:100%;" value="${opt.label || ""}"></td>
+            <td><input data-field="next" style="width:100%;" value="${opt.next || ""}"></td>
+            <td><button class="btn-small btn-secondary" type="button">x</button></td>
+          `;
+          tr.querySelector("button").addEventListener("click", () => tr.remove());
+          optionsBody.appendChild(tr);
+        });
+      }
+
+      // load conditions
+      if (Array.isArray(node.conditions)) {
+        node.conditions.forEach(c => {
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td><input data-field="var" style="width:100%;" value="${c.var || ""}"></td>
+            <td>
+              <select data-field="op" style="width:100%;">
+                <option value="contains">contains</option>
+                <option value="equals">equals</option>
+              </select>
+            </td>
+            <td><input data-field="value" style="width:100%;" value="${c.value || ""}"></td>
+            <td><input data-field="next" style="width:100%;" value="${c.next || ""}"></td>
+            <td><button class="btn-small btn-secondary" type="button">x</button></td>
+          `;
+          tr.querySelector("select").value = c.op || "contains";
+          tr.querySelector("button").addEventListener("click", () => tr.remove());
+          conditionsBody.appendChild(tr);
+        });
+      }
+    }
+
+    // ---------- Flow levels (for column view) ----------
+    function computeLevels(startId, nodesObj) {
+      const levels = {};
+      const queue = [];
+
+      if (startId && nodesObj[startId]) {
+        levels[startId] = 0;
+        queue.push(startId);
+      }
+
+      let idx = 0;
+      while (idx < queue.length) {
+        const current = queue[idx++];
+        const node = nodesObj[current];
+        const currentLevel = levels[current];
+
+        if (!node) continue;
+
+        const nextIds = new Set();
+
+        if (node.next) nextIds.add(node.next);
+
+        if (Array.isArray(node.options)) {
+          node.options.forEach(o => o.next && nextIds.add(o.next));
+        }
+
+        if (Array.isArray(node.conditions)) {
+          node.conditions.forEach(c => c.next && nextIds.add(c.next));
+        }
+
+        if (node.default_next) nextIds.add(node.default_next);
+
+        nextIds.forEach(id => {
+          if (id && nodesObj[id] != null && levels[id] == null) {
+            levels[id] = currentLevel + 1;
+            queue.push(id);
+          }
+        });
+      }
+
+      return levels; // { nodeId: levelNumber }
+    }
+
+    function createNodeCard(id, node, isOrphan) {
+      const card = document.createElement("div");
+      card.className = "node-card";
+      card.dataset.nodeId = id;
+
+      const nextLabel = node.next
+        ? node.next
+        : Array.isArray(node.options) && node.options.length
+          ? node.options.map(o => o.next).join(", ")
+          : "";
+
+      if (nextLabel) {
+        const pill = document.createElement("div");
+        pill.className = "node-next-pill";
+        pill.textContent = "→ " + nextLabel;
+        card.appendChild(pill);
+      }
+
+      if (isOrphan) {
+        const pill = document.createElement("div");
+        pill.className = "node-next-pill pill-orphan";
+        pill.textContent = "Orphan";
+        card.appendChild(pill);
+      }
+
+      card.innerHTML += `
+        <div class="node-id">${id}</div>
+        <div class="node-type">${node.type || "message"}</div>
+        <div class="node-text">${(node.text || "").replace(/\s+/g, " ").slice(0, 80)}</div>
+        <div class="node-meta">
+          ${node.var ? `var: ${node.var} · ` : ""}
+          ${Array.isArray(node.options) ? node.options.length + " options · " : ""}
+          ${Array.isArray(node.conditions) ? node.conditions.length + " cond · " : ""}
+        </div>
+      `;
+
+      card.addEventListener("click", () => loadNodeIntoForm(id));
+      return card;
+    }
+
+    function renderFlowColumns() {
+      flowContainer.innerHTML = "";
+
+      const startId = startNodeInput.value.trim();
+      const levels = computeLevels(startId, nodes);
+
+      // Group nodes by level
+      const nodesByLevel = {};
+      Object.entries(levels).forEach(([id, lvl]) => {
+        if (!nodesByLevel[lvl]) nodesByLevel[lvl] = [];
+        nodesByLevel[lvl].push(id);
+      });
+
+      const maxLevel = Object.keys(nodesByLevel).length
+        ? Math.max(...Object.keys(nodesByLevel).map(Number))
+        : -1;
+
+      // Orphans (unlinked nodes)
+      const orphans = [];
+      Object.keys(nodes).forEach(id => {
+        if (levels[id] == null) orphans.push(id);
+      });
+
+      // Create columns for each level
+      for (let lvl = 0; lvl <= maxLevel; lvl++) {
+        const column = document.createElement("div");
+        column.className = "flow-column";
+
+        const header = document.createElement("div");
+        header.className = "flow-column-header";
+        header.innerHTML = `<div>Level ${lvl}</div><span>${(nodesByLevel[lvl] || []).length} nodes</span>`;
+        column.appendChild(header);
+
+        const list = document.createElement("div");
+        list.className = "column-nodes";
+
+        (nodesByLevel[lvl] || []).forEach(id => {
+          const node = nodes[id];
+          const card = createNodeCard(id, node, false);
+          list.appendChild(card);
+        });
+
+        column.appendChild(list);
+        flowContainer.appendChild(column);
+      }
+
+      // Orphan column
+      if (orphans.length) {
+        const column = document.createElement("div");
+        column.className = "flow-column";
+
+        const header = document.createElement("div");
+        header.className = "flow-column-header";
+        header.innerHTML = `<div>Unlinked</div><span>${orphans.length} nodes</span>`;
+        column.appendChild(header);
+
+        const list = document.createElement("div");
+        list.className = "column-nodes";
+
+        orphans.forEach(id => {
+          const node = nodes[id];
+          const card = createNodeCard(id, node, true);
+          list.appendChild(card);
+        });
+
+        column.appendChild(list);
+        flowContainer.appendChild(column);
+      }
+
+      applyFlowHighlights();
+    }
+
+    // ---------- Highlighting / "observability" ----------
+    function markNodeVisited(id) {
+      if (!id) return;
+      visitedCounts[id] = (visitedCounts[id] || 0) + 1;
+    }
+
+    function applyFlowHighlights() {
+      const cards = document.querySelectorAll(".node-card");
+      cards.forEach(card => {
+        const id = card.dataset.nodeId;
+        card.classList.remove("node-active", "node-visited");
+        if (!id) return;
+        if (testerState && testerState.currentNodeId === id) {
+          card.classList.add("node-active");
+        } else if (visitedCounts[id]) {
+          card.classList.add("node-visited");
+        }
+      });
+    }
+
+    function setTesterStatus(text, error = false) {
+      testerStatus.textContent = text;
+      testerStatus.className = "badge " + (error ? "badge-error" : "badge-live");
+    }
+
+    // ---------- Save / export ----------
+    document.getElementById("save-node-btn").addEventListener("click", () => {
+      const id = nodeIdInput.value.trim();
+      if (!id) {
+        alert("Node ID is required");
+        return;
+      }
+
+      const type = nodeTypeSelect.value;
+
+      const node = { type };
+
+      if (nodeTextInput.value.trim()) node.text = nodeTextInput.value.trim();
+      if (nodeVarInput.value.trim()) node.var = nodeVarInput.value.trim();
+      if (nodeValueInput.value.trim()) node.value = nodeValueInput.value.trim();
+      if (nodeNextInput.value.trim()) node.next = nodeNextInput.value.trim();
+
+      // options
+      const options = [];
+      optionsBody.querySelectorAll("tr").forEach(tr => {
+        const label = tr.querySelector('input[data-field="label"]').value.trim();
+        const next = tr.querySelector('input[data-field="next"]').value.trim();
+        if (label && next) options.push({ label, next });
+      });
+      if (options.length) node.options = options;
+
+      // conditions
+      const conditions = [];
+      conditionsBody.querySelectorAll("tr").forEach(tr => {
+        const v = tr.querySelector('input[data-field="var"]').value.trim();
+        const op = tr.querySelector('select[data-field="op"]').value;
+        const val = tr.querySelector('input[data-field="value"]').value.trim();
+        const next = tr.querySelector('input[data-field="next"]').value.trim();
+        if (v && val && next) conditions.push({ var: v, op, value: val, next });
+      });
+      if (conditions.length) node.conditions = conditions;
+
+      if (defaultNextInput.value.trim()) {
+        node.default_next = defaultNextInput.value.trim();
+      }
+
+      nodes[id] = node;
+      renderFlowColumns();
+      exportJson();
+    });
+
+    document.getElementById("clear-node-btn").addEventListener("click", clearNodeForm);
+
+    function exportJson() {
+      const out = {
+        start_node: startNodeInput.value.trim() || "welcome",
+        nodes: nodes
+      };
+      exportArea.value = JSON.stringify(out, null, 2);
+    }
+
+    document.getElementById("export-btn").addEventListener("click", () => {
+      exportJson();
+      renderFlowColumns();
+    });
+
+    startNodeInput.addEventListener("input", () => {
+      renderFlowColumns();
+      exportJson();
+    });
+
+    // ---------- Example Flow Loader (your Pricing/Support/Ticket flow) ----------
+    const exampleFlow = {
+      "start_node": "welcome",
+      "nodes": {
+        "welcome": {
+          "type": "message",
+          "text": "Hi there! I'm your assistant. What do you need help with today?",
+          "options": [
+            { "label": "Pricing", "next": "pricing_entry" },
+            { "label": "Support", "next": "support_entry" }
+          ]
+        },
+        "pricing_entry": {
+          "type": "condition",
+          "conditions": [
+            {
+              "var": "name",
+              "op": "equals",
+              "value": "",
+              "next": "ask_name_pricing"
+            }
+          ],
+          "default_next": "show_pricing"
+        },
+        "support_entry": {
+          "type": "condition",
+          "conditions": [
+            {
+              "var": "name",
+              "op": "equals",
+              "value": "",
+              "next": "ask_name_support"
+            }
+          ],
+          "default_next": "ask_issue"
+        },
+        "ask_name_pricing": {
+          "type": "input",
+          "text": "Cool! Before we talk pricing, what's your name?",
+          "var": "name",
+          "next": "show_pricing"
+        },
+        "show_pricing": {
+          "type": "message",
+          "text": "Nice to meet you, {{name}}! Our plans are Basic, Pro and Enterprise.",
+          "options": [
+            { "label": "I want Pro", "next": "set_plan_pro" },
+            { "label": "Not sure yet", "next": "set_plan_unsure" }
+          ]
+        },
+        "set_plan_pro": {
+          "type": "set",
+          "var": "plan",
+          "value": "Pro",
+          "next": "pricing_help"
+        },
+        "set_plan_unsure": {
+          "type": "set",
+          "var": "plan",
+          "value": "the best",
+          "next": "pricing_help"
+        },
+        "pricing_help": {
+          "type": "message",
+          "text": "Got it, {{name}}. I can connect you with sales to discuss {{plan}} plan for you, or answer questions here.",
+          "options": [
+            { "label": "Connect me", "next": "end_connect" },
+            { "label": "Ask another question", "next": "welcome" }
+          ]
+        },
+        "ask_name_support": {
+          "type": "input",
+          "text": "Sure, I can help with support. First, may I know your name?",
+          "var": "name",
+          "next": "ask_issue"
+        },
+        "ask_issue": {
+          "type": "input",
+          "text": "Thanks, {{name}}. Please describe your issue:",
+          "var": "issue",
+          "next": "issue_condition"
+        },
+        "issue_condition": {
+          "type": "condition",
+          "conditions": [
+            {
+              "var": "issue",
+              "op": "contains",
+              "value": "billing",
+              "next": "create_billing_ticket"
+            }
+          ],
+          "default_next": "create_general_ticket"
+        },
+        "create_billing_ticket": {
+          "type": "create_ticket",
+          "text": "Got it, {{name}}. Looks like a billing issue. I'm creating a billing ticket for you now.",
+          "subject_template": "Billing issue from {{name}}",
+          "description_template": "{{issue}}",
+          "next": "billing_support"
+        },
+        "billing_support": {
+          "type": "message",
+          "text": "Your billing ticket has been created, {{name}}. Your ticket ID is {{ticket_id}}. Our billing team will reach out to you soon.",
+          "next": "end"
+        },
+        "create_general_ticket": {
+          "type": "create_ticket",
+          "text": "Thanks for the details, {{name}}. I'm creating a support ticket for your issue.",
+          "subject_template": "Support issue from {{name}}",
+          "description_template": "{{issue}}",
+          "next": "general_support"
+        },
+        "general_support": {
+          "type": "message",
+          "text": "Your support ticket has been created, {{name}}. Your ticket ID is {{ticket_id}}. Our team will contact you soon.",
+          "next": "end"
+        },
+        "end_connect": {
+          "type": "end",
+          "text": "Okay {{name}}, connecting you to sales now..."
+        },
+        "end": {
+          "type": "end",
+          "text": "Is there anything else I can help you with?"
+        }
+      }
+    };
+
+    loadExampleBtn.addEventListener("click", () => {
+      for (const key of Object.keys(nodes)) {
+        delete nodes[key];
+      }
+
+      startNodeInput.value = exampleFlow.start_node || "welcome";
+
+      Object.entries(exampleFlow.nodes).forEach(([id, node]) => {
+        nodes[id] = JSON.parse(JSON.stringify(node));
+      });
+
+      visitedCounts = {};
+      testerMessages.innerHTML = "";
+      testerState = null;
+      testerStatus.textContent = "Idle";
+      testerStatus.className = "badge";
+
+      renderFlowColumns();
+      exportJson();
+      alert("Example flow loaded. Click 'Start Test' to see live flow highlighting.");
+    });
+
+    // ---------- Flow Tester (local simulation) ----------
+    function applyTemplate(text, vars) {
+      if (!text) return "";
+      return text.replace(/\{\{\s*(.*?)\s*\}\}/g, (match, key) => {
+        const k = key.trim();
+        return vars[k] != null ? String(vars[k]) : "";
+      });
+    }
+
+    function appendTesterMessage(sender, text, options) {
+      const row = document.createElement("div");
+      row.className = "tester-msg-row " + (sender === "user" ? "user" : "bot");
+
+      const bubble = document.createElement("div");
+      bubble.className = "tester-msg-bubble";
+      bubble.textContent = text || "";
+
+      row.appendChild(bubble);
+      testerMessages.appendChild(row);
+      testerMessages.scrollTop = testerMessages.scrollHeight;
+
+      if (sender === "bot" && Array.isArray(options) && options.length) {
+        const optsRow = document.createElement("div");
+        optsRow.className = "tester-msg-row bot";
+        const optsBubble = document.createElement("div");
+        optsBubble.className = "tester-msg-bubble";
+        const optsDiv = document.createElement("div");
+        optsDiv.className = "tester-options";
+
+        options.forEach(opt => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "tester-option-btn";
+          btn.textContent = opt.label;
+          btn.addEventListener("click", () => {
+            handleTesterInput(opt.label);
+          });
+          optsDiv.appendChild(btn);
+        });
+
+        optsBubble.appendChild(optsDiv);
+        optsRow.appendChild(optsBubble);
+        testerMessages.appendChild(optsRow);
+        testerMessages.scrollTop = testerMessages.scrollHeight;
+      }
+    }
+
+    function resetTester() {
+      testerMessages.innerHTML = "";
+      testerState = {
+        currentNodeId: startNodeInput.value.trim() || "welcome",
+        vars: {}
+      };
+      testerTicketCounter = 1;
+      visitedCounts = {};
+      markNodeVisited(testerState.currentNodeId);
+      applyFlowHighlights();
+      setTesterStatus("Testing • " + testerState.currentNodeId, false);
+    }
+
+    function runConditionLocal(node, vars) {
+      const conditions = node.conditions || [];
+      for (const cond of conditions) {
+        const varName = cond.var;
+        const op = cond.op;
+        const value = String(cond.value || "").toLowerCase();
+        const next = cond.next;
+        const currentVal = String(vars[varName] || "").toLowerCase();
+
+        if (op === "contains" && currentVal.includes(value)) {
+          return next;
+        }
+        if (op === "equals" && currentVal === value) {
+          return next;
+        }
+      }
+      return node.default_next;
+    }
+
+    function runBotNode() {
+      if (!testerState) return;
+
+      const currentId = testerState.currentNodeId;
+      const node = nodes[currentId];
+
+      if (!node) {
+        appendTesterMessage("bot", `[Error] Node not found: ${currentId}`);
+        setTesterStatus("Error", true);
+        return;
+      }
+
+      markNodeVisited(currentId);
+      applyFlowHighlights();
+      setTesterStatus("Testing • " + currentId, false);
+
+      const type = node.type || "message";
+      const text = applyTemplate(node.text || "", testerState.vars);
+
+      if (type === "set") {
+        if (node.var) {
+          testerState.vars[node.var] = node.value;
+        }
+        if (node.next) {
+          testerState.currentNodeId = node.next;
+          return runBotNode();
+        }
+        appendTesterMessage("bot", text || "[set node with no next]");
+        return;
+      }
+
+      if (type === "condition") {
+        const nextId = runConditionLocal(node, testerState.vars);
+        if (!nextId) {
+          appendTesterMessage("bot", "[Condition error: no branch matched]");
+          setTesterStatus("Error", true);
+          return;
+        }
+        testerState.currentNodeId = nextId;
+        return runBotNode();
+      }
+
+      if (type === "create_ticket") {
+        const ticketId = "T-" + testerTicketCounter++;
+        testerState.vars["ticket_id"] = ticketId;
+        appendTesterMessage("bot", applyTemplate(text, testerState.vars));
+        if (node.next) {
+          testerState.currentNodeId = node.next;
+          return runBotNode();
+        }
+        return;
+      }
+
+      if (type === "end") {
+        appendTesterMessage("bot", text || "[End]");
+        setTesterStatus("Finished", false);
+        return;
+      }
+
+      // message / input
+      appendTesterMessage("bot", text, node.options);
+      // Wait for user input next
+    }
+
+    function handleTesterInput(text) {
+      text = String(text || "").trim();
+      if (!testerState) return;
+      if (!text) return;
+
+      appendTesterMessage("user", text);
+
+      const currentId = testerState.currentNodeId;
+      const node = nodes[currentId];
+      if (!node) {
+        appendTesterMessage("bot", `[Error] Node not found: ${currentId}`);
+        setTesterStatus("Error", true);
+        return;
+      }
+
+      const type = node.type || "message";
+
+      if (type === "message" && Array.isArray(node.options) && node.options.length) {
+        const match = node.options.find(
+          o => o.label.toLowerCase() === text.toLowerCase()
+        );
+        if (match) {
+          testerState.currentNodeId = match.next;
+          return runBotNode();
+        } else {
+          appendTesterMessage("bot", "Please choose one of the options shown.");
+          return;
+        }
+      }
+
+      if (type === "input") {
+        if (node.var) {
+          testerState.vars[node.var] = text;
+        }
+        if (!node.next) {
+          appendTesterMessage("bot", "[Input node has no next]");
+          setTesterStatus("Error", true);
+          return;
+        }
+        testerState.currentNodeId = node.next;
+        return runBotNode();
+      }
+
+      if (type === "end") {
+        testerState.currentNodeId = startNodeInput.value.trim() || "welcome";
+        appendTesterMessage("bot", "(Restarting flow from start)");
+        return runBotNode();
+      }
+
+      if (node.next) {
+        testerState.currentNodeId = node.next;
+        return runBotNode();
+      } else {
+        appendTesterMessage("bot", "[No next node configured here]");
+        testerStatus.textContent = "Idle";
+        testerStatus.className = "badge";
+      }
+    }
+
+    // ---------- Tester controls ----------
+    startTestBtn.addEventListener("click", () => {
+      if (!Object.keys(nodes).length) {
+        alert("No nodes defined. Try 'Load Example Flow' first, or create your own nodes.");
+        return;
+      }
+      resetTester();
+      runBotNode();
+    });
+
+    testerSendBtn.addEventListener("click", () => {
+      const text = testerInput.value;
+      testerInput.value = "";
+      handleTesterInput(text);
+    });
+
+    testerInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        testerSendBtn.click();
+      }
+    });
+
+    // ---------- Initial render ----------
+    function init() {
+      exportJson();
+      renderFlowColumns();
+    }
+
+    init();
+  </script>
+</body>
+</html>

@@ -1,0 +1,143 @@
+{
+  "start_node": "welcome",
+  "nodes": {
+    "welcome": {
+      "type": "message",
+      "text": "Hi there! I'm your assistant. What do you need help with today?",
+      "options": [
+        { "label": "Pricing", "next": "pricing_entry" },
+        { "label": "Support", "next": "support_entry" }
+      ]
+    },
+
+    "pricing_entry": {
+      "type": "condition",
+      "conditions": [
+        {
+          "var": "name",
+          "op": "equals",
+          "value": "",
+          "next": "ask_name_pricing"
+        }
+      ],
+      "default_next": "show_pricing"
+    },
+
+    "support_entry": {
+      "type": "condition",
+      "conditions": [
+        {
+          "var": "name",
+          "op": "equals",
+          "value": "",
+          "next": "ask_name_support"
+        }
+      ],
+      "default_next": "ask_issue"
+    },
+
+    "ask_name_pricing": {
+      "type": "input",
+      "text": "Cool! Before we talk pricing, what's your name?",
+      "var": "name",
+      "next": "show_pricing"
+    },
+
+    "show_pricing": {
+      "type": "message",
+      "text": "Nice to meet you, {{name}}! Our plans are Basic, Pro and Enterprise.",
+      "options": [
+        { "label": "I want Pro", "next": "set_plan_pro" },
+        { "label": "Not sure yet", "next": "set_plan_unsure" }
+      ]
+    },
+
+    "set_plan_pro": {
+      "type": "set",
+      "var": "plan",
+      "value": "Pro",
+      "next": "pricing_help"
+    },
+
+    "set_plan_unsure": {
+      "type": "set",
+      "var": "plan",
+      "value": "the best",
+      "next": "pricing_help"
+    },
+
+    "pricing_help": {
+      "type": "message",
+      "text": "Got it, {{name}}. I can connect you with sales to discuss {{plan}} plan for you, or answer questions here.",
+      "options": [
+        { "label": "Connect me", "next": "end_connect" },
+        { "label": "Ask another question", "next": "welcome" }
+      ]
+    },
+
+    "ask_name_support": {
+      "type": "input",
+      "text": "Sure, I can help with support. First, may I know your name?",
+      "var": "name",
+      "next": "ask_issue"
+    },
+
+    "ask_issue": {
+      "type": "input",
+      "text": "Thanks, {{name}}. Please describe your issue:",
+      "var": "issue",
+      "next": "issue_condition"
+    },
+
+    "issue_condition": {
+      "type": "condition",
+      "conditions": [
+        {
+          "var": "issue",
+          "op": "contains",
+          "value": "billing",
+          "next": "create_billing_ticket"
+        }
+      ],
+      "default_next": "create_general_ticket"
+    },
+
+    "create_billing_ticket": {
+      "type": "create_ticket",
+      "text": "Got it, {{name}}. Looks like a billing issue. I'm creating a billing ticket for you now.",
+      "subject_template": "Billing issue from {{name}}",
+      "description_template": "{{issue}}",
+      "next": "billing_support"
+    },
+
+    "billing_support": {
+      "type": "message",
+      "text": "Your billing ticket has been created, {{name}}. Your ticket ID is {{ticket_id}}. Our billing team will reach out to you soon.",
+      "next": "end"
+    },
+
+    "create_general_ticket": {
+      "type": "create_ticket",
+      "text": "Thanks for the details, {{name}}. I'm creating a support ticket for your issue.",
+      "subject_template": "Support issue from {{name}}",
+      "description_template": "{{issue}}",
+      "next": "general_support"
+    },
+
+    "general_support": {
+      "type": "message",
+      "text": "Your support ticket has been created, {{name}}. Your ticket ID is {{ticket_id}}. Our team will contact you soon.",
+      "next": "end"
+    },
+
+    "end_connect": {
+      "type": "end",
+      "text": "Okay {{name}}, connecting you to sales now..."
+    },
+
+    "end": {
+      "type": "end",
+      "text": "Is there anything else I can help you with?"
+    }
+  }
+}
